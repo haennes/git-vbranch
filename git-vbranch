@@ -1,0 +1,164 @@
+#!/bin/bash
+# Copyright (c) 2010, Nicolas Pouillard
+# All rights reserved.
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions are
+# met:
+#
+#     * Redistributions of source code must retain the above copyright
+#       notice, this list of conditions and the following disclaimer.
+#
+#     * Redistributions in binary form must reproduce the above
+#       copyright notice, this list of conditions and the following
+#       disclaimer in the documentation and/or other materials provided
+#       with the distribution.
+#
+#     * Neither the name of the copyright holders nor the names of other
+#       contributors may be used to endorse or promote products derived
+#       from this software without specific prior written permission.
+#
+# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+# "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+# LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+# A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+# OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+# SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+# LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+# DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+# THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+# (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+# OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+info() {
+  echo "$@" > /dev/stderr
+}
+
+err() {
+  echo "$@" > /dev/stderr
+}
+
+usage() {
+  err "Usage: git vbranch (show|merge|create|delete|recreate) [<virtual-branch>]"
+  err <<EOS
+  # Setup
+  git config virtual.<virtual-branch>.base <base-branch>
+  git config virtual.<virtual-branch>.topics <topics>
+  git config virtual.default <virtual-branch>
+
+  # Hint: Using a virtual.default configuration allows to omit
+  # the <virtual-branch> argument to vbranch commands.
+
+  # Setup Example
+  git config virtual.my.base master
+  git config virtual.my.topics topic1,topic2,bugfix3,feature4
+  git config virtual.default my
+
+  # Show details of a virtual branch
+  git vbranch show [<virtual-branch>]
+
+  # Merge in all the topic branches associated to this virtual branch
+  git vbranch merge [<virtual-branch>]
+
+  # Create the virtual branch and 'merge'
+  git vbranch create [<virtual-branch>]
+
+  # Delete the virtual branch
+  git vbranch delete [<virtual-branch>]
+
+  # 'delete' then 'create'
+  git vbranch recreate [<virtual-branch>]
+EOS
+  exit 1
+}
+
+cmd="$1"
+shift
+if [ -z "$cmd" ]; then
+  err "no command"
+  usage
+fi
+
+case "$1" in
+-*|"")
+  vbranch=$(git config virtual.default || :);;
+*)
+  vbranch="$1"
+  shift;;
+esac
+if [ -z "$vbranch" ]; then
+  err "No virtual branch name argument nor configuration value for virtual.default"
+  usage
+fi
+
+base=$(git config virtual."$vbranch".base)
+if [ -z "$base" ]; then
+  err "Virtual branch $vbranch not configured."
+  err "Configuration option virtual.$vbranch.base is empty"
+  exit 1
+fi
+
+topics=$(git config virtual."$vbranch".topics)
+if [ -z "$topics" ]; then
+  err "Virtual branch $vbranch not configured."
+  err "Configuration option virtual.$vbranch.topics is empty"
+  exit 1
+fi
+
+basehash=$(git show-ref -s heads/$base)
+if [ -z "$basehash" ]; then
+  err "The base branch ('$base') of '$vbranch' should exists."
+  exit 1
+fi
+
+merge() {
+  info "Merging all the topics to branch '$vbranch'..."
+  echo -n "$topics" | xargs -d, git merge
+}
+
+create() {
+  vbranchhash=$(git show-ref -s heads/$vbranch)
+  if [ -z "$vbranchhash" ]; then
+    info "Making and checking out the virtual branch..."
+    git checkout -b "$vbranch" "$base"
+    merge "$@"
+  else
+    err "The branch $vbranch already exists, use recreate to overwrite it."
+    exit 1
+  fi
+}
+
+delete() {
+  info "Killing the old virtual branch..."
+  git checkout "$base"
+  git branch -D "$vbranch"
+}
+
+no_more_args() {
+  if [ $# != 0 ]; then
+    err "No more arguments expected"
+    usage
+  fi
+}
+
+case "$cmd" in
+create|c|cr|cre|crea|creat)
+  create "$@";;
+merge|m|me|mer|merg|merge)
+  merge "$@";;
+delete|delet|dele|del|de|d)
+  no_more_args "$@"
+  delete;;
+recreate|rec|recr|recre|recrea|recreat)
+  delete
+  create "$@";;
+show)
+  no_more_args "$@"
+  echo "=== Virtual branch '$vbranch' ==="
+  echo "Base branch:"
+  echo "* $base"
+  echo "Topic branches:"
+  echo -n "$topics" | xargs -d, -n 1 echo '*' ;;
+*)
+  usage;;
+esac
