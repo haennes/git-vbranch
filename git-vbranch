@@ -39,8 +39,9 @@ err() {
 }
 
 usage() {
-  err "Usage: git vbranch (show|merge|create|delete|recreate) [<virtual-branch>]"
-  err <<EOS
+  cat > /dev/stderr <<EOS
+Usage: git vbranch (show|merge|create|reset) [<virtual-branch>]
+
   # Purpose
 
   'git vbranch' aims at dealing with your topic branches easily.
@@ -54,7 +55,7 @@ usage() {
   merged in a big local branch of yours.  This script is about this last
   branch that I personally name the "my" branch, and that we will call a
   virtual branch.  This script helps to manage which topic branches are
-  behind a given virtual branch, and create/merge/delete/recreate this
+  behind a given virtual branch, and create/merge/reset this
   virtual branch.
 
   # Setup
@@ -80,11 +81,8 @@ usage() {
   # Create the virtual branch and 'merge'
   git vbranch create [<virtual-branch>]
 
-  # Delete the virtual branch
-  git vbranch delete [<virtual-branch>]
-
-  # 'delete' then 'create'
-  git vbranch recreate [<virtual-branch>]
+  # Hard reset the virtual branch to the base branch and 'merge'
+  git vbranch reset [<virtual-branch>]
 EOS
   exit 1
 }
@@ -140,15 +138,9 @@ create() {
     git checkout -b "$vbranch" "$base"
     merge "$@"
   else
-    err "The branch $vbranch already exists, use recreate to overwrite it."
+    err "The branch $vbranch already exists, use 'vbranch reset' to overwrite it."
     exit 1
   fi
-}
-
-delete() {
-  info "Killing the old virtual branch..."
-  git checkout "$base"
-  git branch -D "$vbranch"
 }
 
 no_more_args() {
@@ -163,12 +155,11 @@ create|c|cr|cre|crea|creat)
   create "$@";;
 merge|m|me|mer|merg|merge)
   merge "$@";;
-delete|delet|dele|del|de|d)
-  no_more_args "$@"
-  delete;;
-recreate|rec|recr|recre|recrea|recreat)
-  delete
-  create "$@";;
+reset|rese|res|re|r)
+  info "Reseting the virtual branch..."
+  git checkout "$vbranch"
+  git reset --hard "$base"
+  merge "$@";;
 show)
   no_more_args "$@"
   echo "=== Virtual branch '$vbranch' ==="
