@@ -59,8 +59,8 @@ Usage: git vbranch (show|merge|create|reset) [<virtual-branch>]
   virtual branch.
 
   # Install
-  wget https://gist.githubusercontent.com/louib/319e8d6d89d688e02da6e4ee5e467b73/raw/8e0d2274f968bf110340bf9b428bee2db93bc346/git-vbranch \
-  chmod +x git-vbranch
+  wget https://gist.githubusercontent.com/louib/319e8d6d89d688e02da6e4ee5e467b73/raw/8e0d2274f968bf110340bf9b428bee2db93bc346/git-vbranch && \
+  chmod +x git-vbranch && \
   sudo mv git-vbranch /usr/local/bin
   
   # Setup
